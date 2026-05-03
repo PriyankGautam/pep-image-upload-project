@@ -1,0 +1,63 @@
+# =============================================================================
+# CI Pipeline — Lint, Test, and Build Verification
+# =============================================================================
+# Triggers on every push and pull request to the main branch.
+# Runs ESLint and Jest with coverage. Fails the build if either step fails.
+# =============================================================================
+
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    # Dummy AWS env vars so the S3 service module loads without crashing
+    env:
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      S3_BUCKET_NAME: test-bucket
+      PORT: 3001
+
+    steps:
+      # Step 1: Checkout the repository
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Set up Node.js 18
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      # Step 3: Cache node_modules for faster CI runs
+      - name: Cache node_modules
+        uses: actions/cache@v3
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      # Step 4: Install dependencies (clean install for reproducibility)
+      - name: Install dependencies
+        run: npm ci
+
+      # Step 5: Run ESLint — fails the build if there are lint errors
+      - name: Lint
+        run: npm run lint
+
+      # Step 6: Run Jest tests with coverage — fails on test failures
+      - name: Test
+        run: npm test
+
+      # Step 7: Success message
+      - name: Build successful
+        run: echo "✅ Build successful — all checks passed!"
